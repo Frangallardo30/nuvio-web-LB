@@ -10,6 +10,7 @@ import {
 import { parseSeasonPosters } from "./seasonPosters.ts";
 import { mediaTypeLabel, type HomeLayout } from "./account";
 import { isTitleType } from "./contentTypes.ts";
+import { addonFailureTiming, type DetailsTrace } from "./detailsDebug.ts";
 import { platform } from "../platform/index.ts";
 import type {
   AddonManifest,
@@ -1011,6 +1012,7 @@ export async function loadStreams(
   addons: InstalledAddon[],
   signal?: AbortSignal,
   onAddon?: (addonName: string, streams: Stream[], orderedStreams: Stream[]) => void,
+  trace?: DetailsTrace,
 ): Promise<Stream[]> {
   const targets = addons.filter(
     (addon) =>
@@ -1018,9 +1020,21 @@ export async function loadStreams(
       addon.manifest &&
       supports(addon.manifest, "stream", type),
   );
+  if (trace) {
+    const queried = new Set(targets);
+    for (const addon of addons) {
+      if (queried.has(addon)) continue;
+      const label = addon.manifest?.name || addon.name || "Unnamed addon";
+      const finish = trace.start(label);
+      if (!addon.enabled) finish("done", "Skipped: addon disabled");
+      else if (!addon.manifest) finish("error", "Skipped: manifest unavailable");
+      else finish("done", "Skipped: manifest does not declare streams for this type");
+    }
+  }
   const batches: Stream[][] = targets.map(() => []);
   const groups = await Promise.all(
     targets.map(async (addon, index) => {
+      const finish = trace?.start(addon.manifest!.name);
       try {
         const payload = await fetchJson<{
           streams?: Array<Record<string, unknown>>;
@@ -1049,10 +1063,15 @@ export async function loadStreams(
               ? (stream.clientResolve as Stream["clientResolve"])
               : undefined,
         }));
+        finish?.("done", payload.streams == null ? "Response has no streams field" : `Streams returned: ${mapped.length}`);
         batches[index] = mapped;
         if (!signal?.aborted) onAddon?.(addon.manifest!.name, mapped, batches.flat());
         return mapped;
-      } catch {
+      } catch (error) {
+        if (finish) {
+          const timing = addonFailureTiming(error);
+          finish(signal?.aborted ? "cancelled" : timing.status, signal?.aborted ? "Request cancelled" : timing.note);
+        }
         // Announced too. An addon that failed has finished, and saying so is
         // what stops it being waited on for ever in the caller's tally.
         if (!signal?.aborted) onAddon?.(addon.manifest!.name, [], batches.flat());

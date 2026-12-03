@@ -493,6 +493,7 @@ export function Details({
   );
   const [busy, setBusy] = useState(true);
   const [debugTraces, setDebugTraces] = useState<DetailsTrace[]>([]);
+  const [sourceTrace, setSourceTrace] = useState<DetailsTrace>();
   // Fetched once per series and cached, so paging through seasons asks nobody.
   // Empty until it answers, and empty forever if it cannot — a score is
   // decoration and the list has to render without one.
@@ -822,6 +823,7 @@ export function Details({
   useEffect(() => {
     let live = true;
     setBusy(true);
+    setSourceTrace(undefined);
     const trace = detailsDebugEnabled() ? new DetailsTrace(seed.name) : undefined;
     // Settings/addons arriving can restart the effect. Retain those attempts
     // so their elapsed time does not disappear from the diagnostic report.
@@ -1077,6 +1079,8 @@ export function Details({
     const request = ++sourceRequest.current;
     const controller = new AbortController();
     sourceAbort.current = controller;
+    const trace = detailsDebugEnabled() ? new DetailsTrace(meta.name) : undefined;
+    setSourceTrace(trace);
     setSourceVideo(video);
     setSourceOpen(true);
     setSourceBusy(true);
@@ -1146,6 +1150,7 @@ export function Details({
             setSourceBusy(false);
             scheduleAutoPlay(platform.debrid && debridRules ? applyDebridStreamSettings(ordered, debridRules) : ordered);
           },
+          trace,
         ).catch(() => []);
       if (request !== sourceRequest.current || controller.signal.aborted) return;
       // Debrid entries are filtered and sorted by the rules the account carries,
@@ -1160,6 +1165,8 @@ export function Details({
       setStreams(addonStreams);
       scheduleAutoPlay(addonStreams, true);
     } finally {
+      if (controller.signal.aborted) trace?.cancel();
+      else trace?.finish();
       if (request === sourceRequest.current) {
         setSourceBusy(false);
         setSourcesPending(false);
@@ -1187,7 +1194,9 @@ export function Details({
       style={{ "--detail-dominant": dominantColor } as CSSProperties}
       aria-busy={busy}
     >
-      {debugTraces.length > 0 && <DetailsDebugPanel traces={debugTraces} />}
+      {(sourceTrace || debugTraces.length > 0) && (
+        <DetailsDebugPanel traces={debugTraces} sourceTrace={sourceTrace} />
+      )}
       <div
         className={`detail-entry-overlay${busy ? " is-visible" : ""}`}
         aria-hidden={!busy}

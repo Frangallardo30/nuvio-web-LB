@@ -21,7 +21,7 @@ export async function webRequest(
   const timer =
     options.timeoutMs == null
       ? undefined
-      : setTimeout(() => controller.abort(), options.timeoutMs);
+      : setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), options.timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -52,6 +52,7 @@ export async function webRequest(
 
     return { ok: response.ok, status: response.status, headers, body };
   } catch (error) {
+    if (controller.signal.aborted) throw controller.signal.reason;
     // A cross-origin refusal and a dead network are the same opaque TypeError,
     // by design — the browser will not say which. Naming both beats reporting
     // "Failed to fetch" to someone who has just installed an addon.
