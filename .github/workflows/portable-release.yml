@@ -1,0 +1,73 @@
+name: Empaquetar Nuvio portátil
+
+on:
+  push:
+    tags:
+      - portable-v0.1.0-alpha.11
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar y empaquetar los binarios originales
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          upstream=https://github.com/lucaboox/nuvio-rust-webview-poc
+          raw=https://raw.githubusercontent.com/lucaboox/nuvio-rust-webview-poc
+          mpv=https://raw.githubusercontent.com/mpv-player/mpv/f6c116491
+          app=Nuvio-Rust-Portable
+          mkdir "$app"
+
+          curl -fsSL --max-time 120 "$upstream/releases/download/v0.1.0-alpha.11/Nuvio.Rust_0.1.0-alpha.11_x64-setup.exe" -o setup.exe
+          sha256sum -c <<< 'b86693bd2024959a2ba3ba7d2e250b5c790f28b6ac0825e9e6e0fd492fcc83cf  setup.exe'
+          curl -fsSL --max-time 60 https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz -o 7zip.tar.xz
+          sha256sum -c <<< '2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e  7zip.tar.xz'
+          tar -xf 7zip.tar.xz 7zz
+          ./7zz x setup.exe "-o$app" nuvio-rust-webview-poc.exe libmpv-2.dll
+          sha256sum -c <<< "07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906  $app/libmpv-2.dll"
+
+          curl -fsSL "$raw/v0.1.0-alpha.11/LICENSE" -o "$app/LICENSE-Nuvio.txt"
+          curl -fsSL "$mpv/Copyright" -o "$app/Copyright-libmpv.txt"
+          curl -fsSL "$mpv/LICENSE.GPL" -o "$app/LICENSE-libmpv-GPL.txt"
+          curl -fsSL "$mpv/LICENSE.LGPL" -o "$app/LICENSE-libmpv-LGPL.txt"
+
+          cat > "$app/LEEME.txt" <<'EOF'
+          Nuvio Rust 0.1.0-alpha.11 | Windows x64 | Paquete sin instalador
+
+          1. Extraé toda la carpeta Nuvio-Rust-Portable.
+          2. Abrí nuvio-rust-webview-poc.exe desde esa carpeta.
+          3. Dejá libmpv-2.dll junto al ejecutable.
+
+          Requiere Windows 10/11 x64 y Microsoft Edge WebView2 Runtime ya disponible.
+          La aplicación puede guardar ajustes y la sesión en el perfil de Windows.
+          La reproducción depende de que el equipo pueda acceder al servidor de video.
+
+          El ejecutable y la DLL se extrajeron del instalador original, sin modificarlos.
+          Versión y código fuente de Nuvio:
+          https://github.com/lucaboox/nuvio-rust-webview-poc/releases/tag/v0.1.0-alpha.11
+          https://github.com/lucaboox/nuvio-rust-webview-poc/tree/v0.1.0-alpha.11
+
+          Runtime libmpv publicado por el mantenedor de Nuvio y su código de referencia:
+          https://github.com/lucaboox/nuvio-rust-webview-poc/releases/tag/runtime-libmpv-v0.40.0-465-gf6c116491
+          https://github.com/mpv-player/mpv/tree/f6c116491
+          EOF
+          (
+            cd "$app"
+            sha256sum nuvio-rust-webview-poc.exe libmpv-2.dll > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+          asset=Nuvio-Rust-Portable-0.1.0-alpha.11-Windows-x64.zip
+          zip -q -r "$asset" "$app"
+          unzip -tq "$asset"
+          sha256sum "$asset"
+      - name: Adjuntar el ZIP al borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/Nuvio-Rust-Portable-0.1.0-alpha.11-Windows-x64.zip" \
+            --repo "$GITHUB_REPOSITORY"
