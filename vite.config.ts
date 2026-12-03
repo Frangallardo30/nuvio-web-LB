@@ -17,8 +17,44 @@ const { version } = createRequire(import.meta.url)("./package.json") as {
   version: string;
 };
 
-export default defineConfig(({ mode }) => {
+async function nuvePreviewBackend() {
+  const response = await fetch("https://nuviofranga.netlify.app/nuvio.env.js", {
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    throw new Error(`Could not read the Nuve+ preview backend configuration (HTTP ${response.status}).`);
+  }
+  // Netlify exposes this JSON object inside a script. Read its data without executing it.
+  const values = (await response.text()).match(/\bvar values = (\{[\s\S]*?\});/)?.[1];
+  if (!values) throw new Error("Expected a public configuration object for the Nuve+ preview.");
+  const config = JSON.parse(values);
+  const url = config.NUVIO_SUPABASE_URL;
+  const key = config.NUVIO_SUPABASE_ANON_KEY;
+  if (
+    typeof url !== "string" ||
+    url.replace(/\/$/, "") !== "https://api.nuvio.tv" ||
+    typeof key !== "string" ||
+    !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)
+  ) {
+    throw new Error("Expected the official Nuvio URL and a public anon JWT for the Nuve+ preview.");
+  }
+  const payload = key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  if (JSON.parse(atob(payload)).role !== "anon") {
+    throw new Error("The Nuve+ preview requires a Supabase anon key.");
+  }
+  return { url, key };
+}
+
+export default defineConfig(async ({ command, mode }) => {
   const env = loadEnv(mode, ".", "");
+  let backendUrl = env.VITE_NUVIO_SUPABASE_URL || env.NUVIO_SUPABASE_URL || "";
+  let backendKey = env.VITE_NUVIO_SUPABASE_ANON_KEY || env.NUVIO_SUPABASE_ANON_KEY || "";
+  if (command === "build" && env.CF_PAGES === "1" && env.CF_PAGES_BRANCH === "experimental/nuve-plus" && !backendUrl && !backendKey) {
+    const backend = await nuvePreviewBackend();
+    backendUrl = backend.url;
+    backendKey = backend.key;
+  }
   // A GitHub project site is served from /<repo>/, not the domain root. The
   // workflow sets this; everything else (custom domain, local preview) stays
   // at "/" and is unaffected.
@@ -61,9 +97,9 @@ export default defineConfig(({ mode }) => {
       // Reported to the account's device list, so a device can be told from
       // the build it is running.
       __APP_VERSION__: JSON.stringify(version),
-      "import.meta.env.VITE_NUVIO_SUPABASE_URL": JSON.stringify(env.VITE_NUVIO_SUPABASE_URL || env.NUVIO_SUPABASE_URL || ""),
+      "import.meta.env.VITE_NUVIO_SUPABASE_URL": JSON.stringify(backendUrl),
       "import.meta.env.VITE_NUVIO_SUPABASE_FALLBACK_URL": JSON.stringify(env.VITE_NUVIO_SUPABASE_FALLBACK_URL || env.NUVIO_SUPABASE_FALLBACK_URL || ""),
-      "import.meta.env.VITE_NUVIO_SUPABASE_ANON_KEY": JSON.stringify(env.VITE_NUVIO_SUPABASE_ANON_KEY || env.NUVIO_SUPABASE_ANON_KEY || ""),
+      "import.meta.env.VITE_NUVIO_SUPABASE_ANON_KEY": JSON.stringify(backendKey),
       // The episode-ratings service, for a client that can call it directly.
       // Unset — which is every ordinary web build — the Worker is used instead,
       // because a browser cannot reach the service at all.

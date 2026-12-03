@@ -11,7 +11,7 @@ Para probar la rama `experimental/nuve-plus`, conectá el repositorio a un proye
 | Directorio de salida | `dist` |
 | Variable `NODE_VERSION` | `22` |
 
-Pages sirve la aplicación desde `/`. Dejá `VITE_BASE_PATH` sin definir en la vista previa. Si usás el backend oficial, configurá `NUVIO_SUPABASE_URL` y `NUVIO_SUPABASE_ANON_KEY` para el entorno de vista previa. La compilación incorpora esa clave al cliente, por lo que debe ser la clave pública de Supabase. También podés iniciar sesión con un backend disponible desde la opción **Self-hosted**.
+Pages sirve la aplicación desde `/`. Dejá `VITE_BASE_PATH` sin definir en la vista previa. La compilación de esta rama en Pages toma la URL oficial y la clave pública anon de la configuración publicada en `nuviofranga.netlify.app`. Podés configurar los dos valores de forma explícita en Pages con `NUVIO_SUPABASE_URL` y `NUVIO_SUPABASE_ANON_KEY` para compilar sin esa dependencia. La clave siempre se incorpora al cliente y debe ser pública. En la pantalla de inicio de sesión, **Self-hosted backend** permite elegir otro backend.
 
 ## Comparar redes
 
