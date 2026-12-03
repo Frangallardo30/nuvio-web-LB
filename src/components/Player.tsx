@@ -1294,13 +1294,33 @@ export function Player({
     let preferredAudioApplied = false;
     let preferredSubtitleApplied = false;
     const isHls = /\.m3u8(?:$|\?)/i.test(url);
-    const fail = () => {
+    const fail = (message: string) => {
       if (disposed) return;
       setWaiting(false);
       setStatus("");
-      setError(
-        "The browser could not play this video or audio format. Try the external player option.",
-      );
+      setError(message);
+    };
+    let hlsFailureReported = false;
+    const onMediaError = () => {
+      if (hlsFailureReported) return;
+      const error = element.error;
+      if (!error) return;
+      switch (error.code) {
+        case MediaError.MEDIA_ERR_ABORTED:
+          fail("Playback was interrupted (MEDIA_ERR_ABORTED).");
+          break;
+        case MediaError.MEDIA_ERR_NETWORK:
+          fail("The browser lost access to the video while loading it (MEDIA_ERR_NETWORK).");
+          break;
+        case MediaError.MEDIA_ERR_DECODE:
+          fail("The browser received video data but could not decode it (MEDIA_ERR_DECODE).");
+          break;
+        case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
+          fail("The browser could not open the video (MEDIA_ERR_SRC_NOT_SUPPORTED). The server may have returned a different response or a format this browser cannot play.");
+          break;
+        default:
+          fail("The browser could not open this source.");
+      }
     };
     const normalizeLanguage = (value?: string) =>
       (value || "").trim().toLowerCase().split(/[-_]/)[0];
@@ -1476,7 +1496,7 @@ export function Player({
     element.addEventListener("durationchange", onDuration);
     element.addEventListener("loadedmetadata", onDuration);
     element.addEventListener("volumechange", onVolume);
-    element.addEventListener("error", fail);
+    element.addEventListener("error", onMediaError);
 
     const cleanup = () => {
       disposed = true;
@@ -1492,7 +1512,7 @@ export function Player({
       element.removeEventListener("durationchange", onDuration);
       element.removeEventListener("loadedmetadata", onDuration);
       element.removeEventListener("volumechange", onVolume);
-      element.removeEventListener("error", fail);
+      element.removeEventListener("error", onMediaError);
       if (audioWatch !== undefined) window.clearInterval(audioWatch);
       hlsRef.current?.destroy();
       hlsRef.current = null;
@@ -1714,7 +1734,7 @@ export function Player({
         .then(({ default: HlsClass }) => {
           if (disposed) return;
           if (!HlsClass.isSupported()) {
-            fail();
+            fail("This browser does not support the HLS playback mode required by this source.");
             return;
           }
           const hls = new HlsClass({
@@ -1758,10 +1778,25 @@ export function Player({
             setSelectedAudio(data.id),
           );
           hls.on(HlsClass.Events.ERROR, (_, data) => {
-            if (data.fatal) fail();
+            if (!data.fatal) return;
+            hlsFailureReported = true;
+            if (data.type === HlsClass.ErrorTypes.NETWORK_ERROR) {
+              const status = data.response?.code;
+              if (status === 429) {
+                fail("The video server is limiting requests (HTTP 429). Wait a moment or choose another source.");
+              } else if (status && status >= 400 && status <= 599) {
+                fail(`The server returned HTTP ${status} while loading this HLS stream.`);
+              } else {
+                fail("The browser could not load the HLS playlist or a video segment. The request may have timed out or been blocked by the network or CORS.");
+              }
+            } else if (data.type === HlsClass.ErrorTypes.MEDIA_ERROR) {
+              fail("The browser could not process the HLS video or audio data.");
+            } else {
+              fail("The HLS stream could not start.");
+            }
           });
         })
-        .catch(fail);
+        .catch(() => fail("The app could not load its HLS playback component."));
     } else {
       element.src = url;
       element.load();
