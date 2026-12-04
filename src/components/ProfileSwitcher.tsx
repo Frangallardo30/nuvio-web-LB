@@ -1,21 +1,7 @@
 import { Check, Lock, LogOut, Users } from "lucide-react";
 import { useState } from "react";
 import type { Profile } from "../types";
-
-function Avatar({ profile }: { profile?: Profile }) {
-  return (
-    <span
-      className="profile-avatar"
-      style={{ background: profile?.avatarColorHex || "#58616b" }}
-    >
-      {profile?.avatarUrl ? (
-        <img src={profile.avatarUrl} alt="" />
-      ) : (
-        <b>{profile?.name.slice(0, 1).toUpperCase() || "N"}</b>
-      )}
-    </span>
-  );
-}
+import { ProfileAvatar } from "./ProfileAvatar";
 
 export function ProfileSwitcher({
   profiles,
@@ -41,7 +27,7 @@ export function ProfileSwitcher({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <Avatar profile={active ?? undefined} />
+        <ProfileAvatar className="profile-avatar" profile={active ?? undefined} />
       </button>
       {open && (
         <>
@@ -70,7 +56,7 @@ export function ProfileSwitcher({
                   }}
                 >
                   <span className="profile-avatar-wrap">
-                    <Avatar profile={profile} />
+                    <ProfileAvatar className="profile-avatar" profile={profile} />
                     {/* Same badge the picker uses, so a locked profile looks
                         locked wherever it is listed. */}
                     {profile.pinEnabled && (

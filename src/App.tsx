@@ -990,9 +990,9 @@ export function App() {
       );
       const nextProfiles = rawProfiles.map((item) => ({
         ...item,
-        avatarUrl:
-          item.avatarUrl ||
-          (item.avatarId ? avatarUrls.get(item.avatarId) : undefined),
+        avatarCatalogUrl: item.avatarId
+          ? avatarUrls.get(item.avatarId)
+          : undefined,
       }));
       const stored = Number(localStorage.getItem("nuvio-active-profile") ?? 1);
       const last = nextProfiles.find((item) => item.profileIndex === stored);

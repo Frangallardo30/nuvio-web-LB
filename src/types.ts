@@ -12,6 +12,7 @@ export type Profile = {
   avatarColorHex: string;
   avatarId?: string;
   avatarUrl?: string;
+  avatarCatalogUrl?: string;
   /** Secondary profiles can deliberately share profile 1's plugin list. */
   usesPrimaryPlugins?: boolean;
   /**

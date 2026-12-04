@@ -13,6 +13,7 @@ import type {
   WatchedItem,
 } from "../types";
 import { platform } from "../platform/index.ts";
+import { safeHttpUrl } from "./security.ts";
 import {
   blobRawValue,
   blobStringPayload,
@@ -298,18 +299,20 @@ export async function loadAvatarCatalog(): Promise<AvatarCatalogItem[]> {
   return rows
     .filter((row) => row.is_active !== false)
     .map((row) => {
-      const storagePath = String(row.storage_path ?? "").replace(/^\/+/, "");
+      const storagePath = String(row.storage_path ?? "").trim();
+      const imageUrl =
+        safeHttpUrl(String(row.image_url ?? "").trim()) ??
+        safeHttpUrl(storagePath) ??
+        (storagePath && !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(storagePath)
+          ? `${base}/storage/v1/object/public/avatars/${storagePath.replace(/^\/+/, "")}`
+          : "");
       return {
         id: String(row.id ?? ""),
         displayName: String(row.display_name ?? "Avatar"),
         category: String(row.category ?? ""),
         sortOrder: Number(row.sort_order ?? 0),
         backgroundColor: row.bg_color ? String(row.bg_color) : undefined,
-        imageUrl: row.image_url
-          ? String(row.image_url)
-          : storagePath
-            ? `${base}/storage/v1/object/public/avatars/${storagePath}`
-            : "",
+        imageUrl,
       };
     })
     .filter((item) => item.id && item.imageUrl)

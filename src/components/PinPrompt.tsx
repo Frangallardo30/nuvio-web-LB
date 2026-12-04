@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { verifyProfilePin } from "../lib/account";
+import { ProfileAvatar } from "./ProfileAvatar";
 import type { Profile } from "../types";
 
 /** Nuvio's PINs are four digits and submit on the fourth. */
@@ -118,17 +119,7 @@ export function PinPrompt({
         aria-modal="true"
         aria-labelledby="pin-title"
       >
-        <span
-          className="pin-avatar"
-          style={{ background: profile.avatarColorHex }}
-          aria-hidden="true"
-        >
-          {profile.avatarUrl ? (
-            <img src={profile.avatarUrl} alt="" />
-          ) : (
-            profile.name.slice(0, 1).toUpperCase()
-          )}
-        </span>
+        <ProfileAvatar className="pin-avatar" profile={profile} />
         <h2 id="pin-title">{profile.name}</h2>
         <p>Enter this profile's PIN</p>
 

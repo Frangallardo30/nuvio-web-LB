@@ -2,6 +2,7 @@ import { t } from "../lib/i18n.ts";
 import { Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { MAX_PROFILES } from "../lib/account";
+import { ProfileAvatar } from "./ProfileAvatar";
 import type { Profile } from "../types";
 
 /** The palette the official clients offer for a new profile's avatar. */
@@ -54,22 +55,14 @@ export function ProfileGate({
               key={profile.profileIndex}
               onClick={() => onSelect(profile)}
             >
-              <span
-                className="profile-gate-avatar"
-                style={{ background: profile.avatarColorHex }}
-              >
-                {profile.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt="" />
-                ) : (
-                  profile.name.slice(0, 1).toUpperCase()
-                )}
+              <ProfileAvatar className="profile-gate-avatar" profile={profile}>
                 {/* A lock here saves a tap discovering the profile is locked. */}
                 {profile.pinEnabled && (
                   <i className="profile-gate-lock" aria-hidden="true">
                     <Lock />
                   </i>
                 )}
-              </span>
+              </ProfileAvatar>
               <strong>{profile.name}</strong>
               {profile.pinEnabled && <small>{t("common.locked")}</small>}
             </button>
